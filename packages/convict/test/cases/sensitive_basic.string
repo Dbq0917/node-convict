@@ -1,6 +1,6 @@
 {
     "public": "public",
-    "privateString": "[Sensitive]",
-    "privateNat": "[Sensitive]",
-    "privateNull": "[Sensitive]"
+    "privateString": "[Sensitive:715dc8493c36]",
+    "privateNat": "[Sensitive:6b86b273ff34]",
+    "privateNull": "[Sensitive:74234e98afe7]"
 }

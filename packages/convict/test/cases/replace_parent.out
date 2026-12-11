@@ -1,1 +1,1 @@
-configuration param 'top.middle.leaf' missing from config, did you override its parent?
+top: top.middle.leaf: source=default: configuration param 'top.middle.leaf' missing from config, did you override its parent?

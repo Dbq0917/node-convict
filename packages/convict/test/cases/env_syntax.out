@@ -1,1 +1,1 @@
-foo.bar: must be one of the possible values: ["a","b"]: value was "c"
+foo: foo.bar: source=env:BAR: must be one of the possible values: ["a","b"]: value was "c"

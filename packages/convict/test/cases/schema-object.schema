@@ -27,7 +27,7 @@
       "arg": "arg"
     },
     "sensitive": {
-      "default": "password",
+      "default": "[Sensitive:5e884898da28]",
       "sensitive": true
     },
     "combined": {

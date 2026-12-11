@@ -166,7 +166,7 @@ convict's goal of being more robust and collaborator friendly.
 * **Environmental variables**: If the variable specified by `env` has a value, it will overwrite the setting's default value. An environment variable may not be mapped to more than one setting.
 * **Command-line arguments**: If the command-line argument specified by `arg` is supplied, it will overwrite the setting's default value or the value derived from `env`.
 * **Documentation**: The `doc` property is pretty self-explanatory. The nice part about having it in the schema rather than as a comment is that we can call `config.getSchemaString()` and have it displayed in the output.
-* **Sensitive values and secrets**: If `sensitive` is set to `true`, this value will be masked to `"[Sensitive]"` when `config.toString()` is called. This helps avoid disclosing secret keys when printing configuration at application start for debugging purposes.
+* **Sensitive values and secrets**: If `sensitive` is set to `true`, this value is redacted from `config.getProperties()`, `config.toString()`, `config.getSchema()` and `config.getSchemaString()`. The redacted value includes a stable fingerprint (for example `"[Sensitive:715dc8493c36]"`) so operators can tell different secrets apart without seeing them. Use `config.getRawProperties()` only in trusted code that really needs the raw values.
 * **Null values**: If `nullable` is set to `true`, the value counts as valid not only if it matches the specified `format`, but also when it is `null`.
 
 
@@ -562,6 +562,47 @@ config.loadFile(process.env.CONFIG_FILES.split(','));
 Validates `config` against the schema used to initialize it. All errors are
 collected and thrown or displayed at once.
 
+Validation also checks related fields. Fields whose names describe a lower and
+upper bound (for example `floor`/`cap`, `min`/`max`, `lower`/`upper`,
+`start`/`end`, or `minPrice`/`maxPrice`) are compared automatically. The lower
+value must be less than or equal to the upper value.
+
+You can declare the relation explicitly on either field:
+
+```javascript
+const config = convict({
+  pricing: {
+    floor: {format: 'int', default: 1, maxField: 'cap'},
+    cap: {format: 'int', default: 1000}
+  }
+})
+```
+
+Supported relation options are `lessThan`, `lte`, `atMost`, `maxField`,
+`capField`, `greaterThan`, `gte`, `atLeast`, `minField` and `floorField`.
+Numeric `min`, `max` and `range: [min, max]` bounds are also supported.
+
+Custom constraints can be attached to a field or to an object:
+
+```javascript
+const config = convict({
+  pricing: {
+    validate: function(domain) {
+      if (domain.floor > domain.cap) {
+        return {field: 'floor', message: 'floor must not exceed cap'}
+      }
+    },
+    floor: {format: 'int', default: 1},
+    cap: {format: 'int', default: 1000}
+  }
+})
+```
+
+Every runtime validation alert exposes `domain`, `field` and `source` on the
+thrown error and on each `error.errors` entry. The message also includes all
+three values. Source labels use `default`, `file:<path>`, `env:<name>`,
+`argv:<name>`, `load`, or `set`.
+
 #### allowed option
 
 1. `warn`: If set to `warn` (that is `{allowed: 'warn'}` is passed), any
@@ -584,12 +625,37 @@ collected and thrown or displayed at once.
 ### config.getProperties()
 
 Exports all the properties (that is the keys and their current values) as JSON.
+Sensitive values are redacted by default. Exporting always uses the effective
+value after all source precedence rules have been applied, never the stale value
+from an earlier file. Trusted callers can opt into raw values with
+`config.getProperties({revealSensitive: true})` or `config.getRawProperties()`.
 
 ### config.toString()
 
 Exports all the properties (that is the keys and their current values) as a JSON
 string, with sensitive values masked. Sensitive values are masked even if they
-aren't set, to avoid revealing any information.
+aren't set, to avoid revealing any information. The mask contains a stable
+fingerprint so different secrets remain distinguishable. Pass
+`config.toString({mask: 'legacy'})` if the old `"[Sensitive]"` text is required.
+
+### config.getSource(path)
+
+Returns the source that most recently changed a field:
+
+```javascript
+config.getSource('pricing.floor')
+// {
+//   type: 'env',
+//   source: 'env:PRICING_FLOOR',
+//   domain: 'pricing',
+//   field: 'pricing.floor',
+//   value: 9000,
+//   ...
+// }
+```
+
+Related helpers are `config.getSources()`, `config.getSourceHistory(path)` and
+`config.explain(path)`.
 
 ### config.getSchema()
 
